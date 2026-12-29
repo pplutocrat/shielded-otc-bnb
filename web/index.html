@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Shielded OTC Desk (BNB Chain + cUSDT)</title>
+  <style>
+    :root { --bg: #f6f5f0; --card: #ffffff; --ink: #18181b; --muted: #52525b; --accent: #b45309; --border: #d4d4d8; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 32px; background: var(--bg); color: var(--ink); font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; }
+    main { max-width: 780px; margin: 0 auto; }
+    h1 { margin: 0 0 6px; font-size: 24px; letter-spacing: -0.02em; }
+    .sub { color: var(--muted); font-size: 14px; margin-bottom: 24px; }
+    .panel { background: var(--card); border: 1px solid var(--border); padding: 20px; margin-bottom: 16px; }
+    label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin: 10px 0 4px; text-transform: uppercase; letter-spacing: 0.04em; }
+    input { width: 100%; padding: 8px 10px; border: 1px solid var(--border); font-family: ui-monospace, monospace; font-size: 13px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    button { margin-top: 14px; background: var(--ink); color: #fff; border: 0; padding: 10px 16px; font-size: 13px; font-weight: 600; cursor: pointer; }
+    button.alt { background: var(--accent); margin-left: 8px; }
+    pre { background: #18181b; color: #f4f4f5; padding: 14px; font-size: 12px; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Shielded OTC Desk</h1>
+    <div class="sub">Commit-reveal and encrypted cUSDT handle settlement preview for BNB Chain.</div>
+    <div class="panel">
+      <div class="row">
+        <div><label>Maker</label><input id="maker" value="0x1111111111111111111111111111111111111111" /></div>
+        <div><label>Taker</label><input id="taker" value="0x2222222222222222222222222222222222222222" /></div>
+      </div>
+      <div class="row">
+        <div><label>Encrypted Base Handle (WBNB)</label><input id="baseH" value="0xenc_wbnb_50" /></div>
+        <div><label>Encrypted Quote Handle (cUSDT)</label><input id="quoteH" value="0xenc_cusdt_31250" /></div>
+      </div>
+      <label>Blinding Salt</label>
+      <input id="salt" value="0x7a9b4c2d1e0f8899" />
+      <button id="createBtn">1. Seal Commitment</button>
+      <button id="settleBtn" class="alt">2. Verify &amp; Settle</button>
+    </div>
+    <pre id="out">Ready. Click "1. Seal Commitment" to generate an off-chain terms hash.</pre>
+  </main>
+  <script>
+    let current = null;
+    async function sha256Hex(str) {
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+      return "0x" + Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+    document.getElementById("createBtn").onclick = async () => {
+      const m = maker.value.trim(), t = taker.value.trim(), bh = baseH.value.trim(), qh = quoteH.value.trim(), s = salt.value.trim();
+      const commitment = await sha256Hex([m, t, "WBNB", "cUSDT", bh, qh, s].join("|"));
+      current = { dealId: 1, maker: m, taker: t, commitment, status: "Open" };
+      out.textContent = JSON.stringify(current, null, 2);
+    };
+    document.getElementById("settleBtn").onclick = async () => {
+      if (!current) { out.textContent = "Create a sealed commitment first."; return; }
+      const check = await sha256Hex([maker.value.trim(), taker.value.trim(), "WBNB", "cUSDT", baseH.value.trim(), quoteH.value.trim(), salt.value.trim()].join("|"));
+      if (check !== current.commitment) { out.textContent = "COMMITMENT_MISMATCH: inputs were modified after sealing."; return; }
+      current.status = "Settled";
+      out.textContent = JSON.stringify({ ...current, verified: true }, null, 2);
+    };
+  </script>
+</body>
+</html>

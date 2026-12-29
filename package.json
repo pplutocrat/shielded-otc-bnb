@@ -1,0 +1,14 @@
+{
+  "name": "shielded-otc-bnb",
+  "version": "0.1.0",
+  "description": "Sealed-bid confidential P2P OTC escrow for BNB Chain and Zama cUSDT workflows.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "demo": "node src/demo.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
